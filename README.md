@@ -47,6 +47,11 @@ seu.
 Fechar a janela no **X** só esconde o app na bandeja: a voz continua
 funcionando. Para encerrar de vez, clique com o botão direito no ícone da bandeja e escolha **Sair**.
 
+Desligar ou reiniciar o computador com o PlanoraVoice aberto também devolve o
+seu microfone. Se faltar energia ou o app travar e o Windows continuar com o
+*CABLE Output* como microfone, basta abrir o PlanoraVoice uma vez: ele
+corrige sozinho.
+
 ### Se algum programa não pegar a voz
 
 Nas configurações de voz do programa, escolha como microfone **Padrão** ou

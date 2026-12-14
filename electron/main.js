@@ -105,6 +105,14 @@ function start() {
         });
       }
     });
+    // Desligar, reiniciar ou sair da conta no Windows não dispara "before-quit":
+    // devolve o microfone original aqui, de forma síncrona (o processo pode
+    // ser encerrado assim que este evento terminar).
+    win.on('session-end', () => {
+      quitting = true;
+      restoring = true;
+      micManager.restoreSync();
+    });
     win.loadURL(APP_URL);
   }
 

@@ -1,13 +1,16 @@
 # PlanoraVoice - lists capture devices and sets the default microphone.
 #   audio-policy.ps1 list                      -> [{"id","name","isDefault","isDefaultComm"}]
-#   audio-policy.ps1 set <id> <all|console|comm> -> {"ok":true}
+#   audio-policy.ps1 set <id> <all|console|comm> [<id2> <console|comm>] -> {"ok":true}
+#   (the optional second pair restores both roles in one call at Windows shutdown)
 # Uses the Windows Core Audio API (IMMDeviceEnumerator) and the undocumented
 # but long-stable IPolicyConfig interface (Vista..11). Windows PowerShell 5.1,
 # C# 5. Keep this file ASCII-only.
 param(
   [Parameter(Mandatory = $true, Position = 0)][ValidateSet('list', 'set')][string]$Command,
   [Parameter(Position = 1)][string]$Id,
-  [Parameter(Position = 2)][ValidateSet('all', 'console', 'comm')][string]$Role = 'all'
+  [Parameter(Position = 2)][ValidateSet('all', 'console', 'comm')][string]$Role = 'all',
+  [Parameter(Position = 3)][string]$Id2,
+  [Parameter(Position = 4)][ValidateSet('all', 'console', 'comm')][string]$Role2 = 'comm'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -202,6 +205,7 @@ try {
   else {
     if (-not $Id) { throw 'missing device id' }
     [PlanoraVoice.AudioPolicy]::SetDefault($Id, $Role)
+    if ($Id2) { [PlanoraVoice.AudioPolicy]::SetDefault($Id2, $Role2) }
     Write-Output '{"ok":true}'
   }
   exit 0

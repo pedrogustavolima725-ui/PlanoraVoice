@@ -2,9 +2,13 @@
 // PlanoraVoice está aberto e devolve o microfone original ao sair.
 // O estado fica salvo em disco antes da troca: se o programa fechar de forma
 // inesperada, a próxima abertura restaura o original primeiro.
+// takeOver/restore rodam um de cada vez (fila): chamadas simultâneas nunca
+// se cruzam no meio da troca.
 
 import { readFile, writeFile, rm } from 'node:fs/promises';
-import { runPowerShell } from './powershell.js';
+import { readFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { runPowerShell, parseResult, powerShellArgs } from './powershell.js';
 
 const CABLE = /CABLE Output|VB-Audio/i;
 const isCable = (d) => !!d && CABLE.test(d.name || '');
@@ -12,13 +16,22 @@ const isCable = (d) => !!d && CABLE.test(d.name || '');
 export class DefaultMicManager {
   /**
    * runner: { list(): Promise<{ id, name, isDefault, isDefaultComm }[]>,
-   *           set(id, role: 'all'|'console'|'comm'): Promise<void> } | null
+   *           set(id, role: 'all'|'console'|'comm'): Promise<void>,
+   *           setSync([id, role][]): void  (lança erro se falhar) } | null
    */
-  constructor({ runner, stateFile, fs = { readFile, writeFile, rm } }) {
+  constructor({ runner, stateFile, fs = { readFile, writeFile, rm, readFileSync, rmSync } }) {
     this.runner = runner;
     this.stateFile = stateFile;
     this.fs = fs;
     this.result = null;
+    this.queue = Promise.resolve();
+  }
+
+  /** Enfileira a operação: só começa quando a anterior terminou. */
+  serialize(operation) {
+    const run = this.queue.then(operation);
+    this.queue = run.catch(() => {});
+    return run;
   }
 
   async readState() {
@@ -29,10 +42,19 @@ export class DefaultMicManager {
     }
   }
 
-  async takeOver() {
+  takeOver() {
+    return this.serialize(() => this.takeOverNow());
+  }
+
+  /** Devolve o microfone original (só nos papéis que ainda estão no cabo). */
+  restore() {
+    return this.serialize(() => this.restoreNow());
+  }
+
+  async takeOverNow() {
     if (!this.runner) return { switched: false, originalName: null, cablePresent: false };
     if (this.result) return this.result;
-    if (await this.readState()) await this.restore();
+    if (await this.readState()) await this.restoreNow();
 
     const devices = await this.runner.list();
     const cable = devices.find(isCable);
@@ -54,8 +76,7 @@ export class DefaultMicManager {
     return this.result;
   }
 
-  /** Devolve o microfone original (só nos papéis que ainda estão no cabo). */
-  async restore() {
+  async restoreNow() {
     if (!this.runner) return false;
     const state = await this.readState();
     if (!state) return false;
@@ -76,6 +97,37 @@ export class DefaultMicManager {
     }
     return true;
   }
+
+  /**
+   * Desligamento/reinício/logoff do Windows: não há tempo para listar os
+   * dispositivos. Devolve os papéis salvos numa única chamada síncrona; se
+   * falhar, o estado fica salvo e a próxima abertura restaura.
+   */
+  restoreSync() {
+    if (!this.runner || !this.runner.setSync) return false;
+    let state;
+    try {
+      state = JSON.parse(this.fs.readFileSync(this.stateFile, 'utf8'));
+    } catch {
+      return false;
+    }
+    const pairs =
+      state.consoleId && state.consoleId === state.commId
+        ? [[state.consoleId, 'all']]
+        : [
+            ...(state.consoleId ? [[state.consoleId, 'console']] : []),
+            ...(state.commId ? [[state.commId, 'comm']] : []),
+          ];
+    if (!pairs.length) return false;
+    try {
+      this.runner.setSync(pairs);
+    } catch {
+      return false;
+    }
+    this.result = null;
+    this.fs.rmSync(this.stateFile, { force: true });
+    return true;
+  }
 }
 
 /** Runner real (Windows): electron/windows/audio-policy.ps1. */
@@ -84,6 +136,14 @@ export function createWindowsRunner(scriptPath) {
     list: () => runPowerShell(scriptPath, ['list']),
     set: async (id, role) => {
       await runPowerShell(scriptPath, ['set', id, role]);
+    },
+    setSync: (pairs) => {
+      const run = spawnSync('powershell.exe', powerShellArgs(scriptPath, ['set', ...pairs.flat()]), {
+        windowsHide: true,
+        timeout: 4000,
+        encoding: 'utf8',
+      });
+      parseResult(scriptPath, run.error, run.stdout, run.stderr);
     },
   };
 }

@@ -14,8 +14,13 @@ e deixar a base pronta para, no futuro, crescer para um produto maior.
 - Programa de desktop para **Windows** que pega o microfone, aplica a voz
   escolhida e envia o resultado para um dispositivo de saída escolhido.
 - Funcionar em jogos e ligações enviando a voz para o **VB-Cable** (cabo de
-  áudio virtual gratuito); nos outros apps o usuário escolhe "CABLE Output"
-  como microfone.
+  áudio virtual gratuito), **quase sem configuração**:
+  - o instalador do PlanoraVoice baixa o VB-Cable do site oficial e abre o
+    instalador da VB-Audio (o usuário clica "Install Driver" e "Sim");
+  - com o PlanoraVoice aberto, o **microfone padrão do Windows passa a ser o
+    "CABLE Output"**; ao sair, volta o microfone real. Apps em "Padrão"
+    (maioria dos jogos, WhatsApp, Discord em "Default") já pegam a voz
+    modificada.
 - Painel escuro, moderno, no estilo Voicemod (visual próprio, sem usar marca
   ou arte do Voicemod), com **só**:
   - grade de vozes (um clique troca a voz na hora);
@@ -50,7 +55,13 @@ driver de microfone virtual próprio.
 
 ## Restrições
 
-- Sem microfone virtual próprio: depende do VB-Cable instalado pelo usuário.
+- Sem microfone virtual próprio: depende do VB-Cable. Driver próprio
+  ("PlanoraVoice Microphone") é a fase 2 — exige CNPJ, certificado EV e
+  assinatura da Microsoft; sem assinatura só roda em "modo de teste", que os
+  anti-cheats recusam.
+- O instalador do VB-Cable **não** é empacotado: os termos da VB-Audio pedem
+  que o usuário veja o instalador deles e possa doar (e acordo acima de 10
+  unidades). Por isso ele é baixado do site oficial e mostrado, não silencioso.
 - O ambiente de desenvolvimento é Linux sem placa de vídeo nem acesso ao
   Windows; o `.exe` é construído num runner Windows do GitHub Actions.
 - Sem assinatura de código: o Windows SmartScreen vai avisar na primeira
@@ -144,9 +155,17 @@ afinar ouvindo:
 - Páginas servidas por protocolo próprio (`app://`) para o AudioWorklet
   carregar sem problemas de `file://`.
 - Primeira execução: pede o microfone, lista dispositivos, **seleciona
-  "CABLE Input" automaticamente** se existir. Se não existir, mostra um aviso
-  discreto com botão para o site do VB-Cable (abre no navegador) e um guia de 3
-  passos.
+  "CABLE Input" automaticamente** se existir. Se não existir (ex.: sem
+  internet na instalação), mostra um aviso discreto com botão "Instalar
+  VB-Cable" que faz o mesmo download + instalador da VB-Audio.
+- **Microfone padrão automático**: ao iniciar, guarda o microfone padrão atual
+  do Windows (papéis Console e Communications) e define "CABLE Output" como
+  padrão; o PlanoraVoice captura o microfone real pelo ID, nunca pelo
+  "padrão", para não fazer laço. Ao sair, restaura o original. Se o programa
+  fechar de forma inesperada, restaura na próxima abertura (estado salvo em
+  disco). Feito por um utilitário PowerShell com a interface COM
+  `IPolicyConfig` do Windows (não documentada, mas estável desde o Vista).
+  Pode ser desligado no código; não ganha botão no painel.
 - Lembra voz, microfone, saída e interruptores entre execuções.
 - Atualiza listas quando um dispositivo é conectado/desconectado; se o escolhido
   sumir, volta ao padrão e avisa.
@@ -154,7 +173,9 @@ afinar ouvindo:
 
 ### Distribuição
 
-- `electron-builder` → instalador NSIS x64.
+- `electron-builder` → instalador NSIS x64, com script de instalação que
+  detecta o VB-Cable e, se faltar, baixa o pacote do site oficial
+  (vb-audio.com), extrai e abre `VBCABLE_Setup_x64.exe`.
 - Workflow do GitHub Actions em runner Windows a cada push na branch de
   trabalho; o `.exe` fica como artefato do workflow para download.
 - README em português: instalar o PlanoraVoice, instalar o VB-Cable,
@@ -170,6 +191,8 @@ afinar ouvindo:
   afins já fazem o deles).
 - A amostra `voice-preview.mp3` não é empacotada nem versionada; só o perfil
   extraído dela.
+- Instalação do VB-Cable baixada (não embutida) e visível (não silenciosa).
+- Troca automática do microfone padrão sem botão no painel.
 
 ## Fica a cargo de quem construir
 

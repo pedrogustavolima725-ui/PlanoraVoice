@@ -8,7 +8,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#input').options.length > 0, null, { timeout: 10000 });
 
   const cards = await page.$$eval('#voices button[data-voice]', (b) => b.map((x) => x.dataset.voice));
-  check(cards.length === 12, `esperava 12 cartões, vieram ${cards.length}`);
+  check(cards.length === 13, `esperava 13 cartões, vieram ${cards.length}`);
 
   await page.click('button[data-voice="robo"]');
   const pressed = await page.$$eval('#voices button[aria-pressed="true"]', (b) => b.map((x) => x.dataset.voice));

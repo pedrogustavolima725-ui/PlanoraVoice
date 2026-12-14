@@ -29,7 +29,7 @@ try {
     const inputs = [{ amp: 0.5 }, { amp: 1 }, { amp: 0.5, f0: 80, only: 'mulher' }];
     for (const { amp, f0: inputF0 = 130, only } of inputs) {
       const signal = vowelSaw(amp, inputF0);
-      for (const voice of VOICES.filter((v) => !only || v.id === only)) {
+      for (const voice of VOICES.filter((v) => v.engine !== 'cloud' && (!only || v.id === only))) {
         const ctx = new OfflineAudioContext({ numberOfChannels: 1, length: SR * seconds, sampleRate: SR });
         await loadVoiceWorklet(ctx);
         const buffer = ctx.createBuffer(1, signal.length, SR);

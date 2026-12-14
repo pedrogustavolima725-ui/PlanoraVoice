@@ -52,8 +52,41 @@
       <h1>Vozes</h1>
       <p class="current">Voz atual: <strong id="current-voice">Normal</strong></p>
     </div>
+    <p id="el-bar" class="el-bar" hidden>
+      <span aria-hidden="true">✨</span> Voz da ElevenLabs: <strong id="el-voice-name">nenhuma</strong>
+      <span class="el-sep" aria-hidden="true">·</span>
+      <span>cada frase sai logo depois que você termina de falar</span>
+      <span class="el-sep" aria-hidden="true">·</span>
+      <button type="button" id="el-open" class="link">Trocar voz ou chave</button>
+    </p>
     <div id="voices" class="grid" role="group" aria-label="Escolha uma voz"></div>
   </main>
+
+  <dialog id="el-dialog" class="dialog" aria-labelledby="el-title">
+    <form method="dialog" class="dialog-body">
+      <h2 id="el-title"><span aria-hidden="true">✨</span> Voz da ElevenLabs</h2>
+      <p class="dialog-text">Sua fala vai para a ElevenLabs e volta na voz que você escolher, igual à do site. Cada frase chega um pouco depois de você falar e usa créditos da sua conta.</p>
+      <label for="el-key">Chave da API da ElevenLabs</label>
+      <div class="row">
+        <input id="el-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk_…">
+        <button type="button" id="el-connect" class="button">Conectar</button>
+      </div>
+      <p class="hint">Na ElevenLabs: clique no seu perfil → <strong>API Keys</strong> → <strong>Create API Key</strong>. Deixe liberados <strong>Voice Changer</strong> e <strong>Voices</strong>.</p>
+      <div id="el-voice-step" hidden>
+        <label for="el-voice">Voz</label>
+        <div class="row">
+          <select id="el-voice"></select>
+          <button type="button" id="el-save" class="button">Usar esta voz</button>
+        </div>
+        <p class="hint">Não achou a voz? Na ElevenLabs, adicione ela em <strong>My Voices</strong> e clique em Conectar de novo.</p>
+      </div>
+      <p id="el-status" class="dialog-status" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button type="button" id="el-forget" class="link">Esquecer minha chave</button>
+        <button type="button" id="el-close" class="button button-ghost">Fechar</button>
+      </div>
+    </form>
+  </dialog>
 
   <footer class="bottombar">
     <div class="device">

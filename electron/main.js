@@ -1,11 +1,14 @@
 // Processo principal do PlanoraVoice: janela, bandeja, protocolo app://,
-// permissões, microfone padrão do Windows e instalação do VB-Cable.
+// permissões, microfone padrão do Windows, instalação do VB-Cable e a
+// ponte com a ElevenLabs (a chave da API nunca sai deste processo).
 
-import { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, net, protocol, session } from 'electron';
+import { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, net, protocol, safeStorage, session } from 'electron';
 import { dirname, join, normalize, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DefaultMicManager, createWindowsRunner } from './default-mic.js';
 import { runPowerShell } from './powershell.js';
+import { DEFAULT_BASE_URL, ElevenLabsClient, ElevenLabsError } from './elevenlabs.js';
+import { ElevenLabsSettings } from './elevenlabs-settings.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', 'src');
@@ -14,6 +17,12 @@ const ICON = join(SRC, 'assets', 'icon.png');
 const TRAY_ICON = join(SRC, 'assets', 'tray.png');
 const APP_URL = 'app://planora/index.html';
 const IS_WINDOWS = process.platform === 'win32';
+const CONVERT_TIMEOUT_MS = 30000;
+
+// Só para testes em desenvolvimento: servidor simulado e pasta de dados própria.
+const DEV = !app.isPackaged;
+const ELEVENLABS_URL = (DEV && process.env.PLANORA_ELEVENLABS_URL) || DEFAULT_BASE_URL;
+if (DEV && process.env.PLANORA_USER_DATA) app.setPath('userData', process.env.PLANORA_USER_DATA);
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -36,6 +45,13 @@ function start() {
     runner: IS_WINDOWS ? createWindowsRunner(join(SCRIPTS, 'audio-policy.ps1')) : null,
     stateFile: join(app.getPath('userData'), 'default-mic.json'),
   });
+
+  const elSettings = new ElevenLabsSettings({
+    file: join(app.getPath('userData'), 'elevenlabs.json'),
+    safeStorage,
+  });
+  const elClient = new ElevenLabsClient({ fetch: (url, init) => net.fetch(url, init), baseUrl: ELEVENLABS_URL });
+  const elReady = elSettings.load().catch((err) => console.error('elevenlabs settings', err));
 
   const fromApp = (event) => {
     const url = event.senderFrame ? event.senderFrame.url : '';
@@ -147,6 +163,78 @@ function start() {
       return await runPowerShell(join(SCRIPTS, 'install-vbcable.ps1'), [], { timeoutMs: 15 * 60 * 1000 });
     } catch (err) {
       return { status: 'failed', message: String(err.message || err) };
+    }
+  });
+
+  /* ---------- ElevenLabs ---------- */
+
+  const elError = (err) => ({
+    error: {
+      code: err instanceof ElevenLabsError ? err.code : 'server',
+      message: String((err && err.message) || err),
+    },
+  });
+  const FORBIDDEN = { error: { code: 'forbidden', message: 'forbidden' } };
+
+  ipcMain.handle('planora:el-status', async (event) => {
+    if (!fromApp(event)) return FORBIDDEN;
+    await elReady;
+    return elSettings.status();
+  });
+
+  // Confere a chave listando as vozes; só guarda se a ElevenLabs aceitar.
+  ipcMain.handle('planora:el-connect', async (event, key) => {
+    if (!fromApp(event)) return FORBIDDEN;
+    await elReady;
+    const apiKey = String(key || '').trim();
+    if (!apiKey) return { error: { code: 'invalid_key', message: 'empty' } };
+    try {
+      const voices = await elClient.listVoices(apiKey);
+      return { status: await elSettings.setKey(apiKey), voices };
+    } catch (err) {
+      return elError(err);
+    }
+  });
+
+  ipcMain.handle('planora:el-voices', async (event) => {
+    if (!fromApp(event)) return FORBIDDEN;
+    await elReady;
+    if (!elSettings.apiKey) return { error: { code: 'not_configured', message: 'no key' } };
+    try {
+      return { voices: await elClient.listVoices(elSettings.apiKey) };
+    } catch (err) {
+      return elError(err);
+    }
+  });
+
+  ipcMain.handle('planora:el-set-voice', async (event, voice) => {
+    if (!fromApp(event)) return FORBIDDEN;
+    await elReady;
+    if (!voice || typeof voice.id !== 'string' || !voice.id) return { error: { code: 'bad_request', message: 'voice' } };
+    return { status: await elSettings.setVoice({ id: voice.id, name: String(voice.name || voice.id) }) };
+  });
+
+  ipcMain.handle('planora:el-forget', async (event) => {
+    if (!fromApp(event)) return FORBIDDEN;
+    await elReady;
+    return { status: await elSettings.forget() };
+  });
+
+  // Uma frase: os pedaços convertidos voltam pela mensagem 'planora:el-chunk'.
+  ipcMain.handle('planora:el-convert', async (event, id, bytes) => {
+    if (!fromApp(event)) return FORBIDDEN;
+    await elReady;
+    const { apiKey, voice } = elSettings;
+    if (!apiKey || !voice) return { error: { code: 'not_configured', message: 'not configured' } };
+    if (!(bytes instanceof Uint8Array) || !bytes.length) return { error: { code: 'bad_request', message: 'audio' } };
+    const sender = event.sender;
+    try {
+      await elClient.convert(apiKey, voice.id, bytes, (chunk) => {
+        if (!sender.isDestroyed()) sender.send('planora:el-chunk', { id, chunk });
+      }, { signal: AbortSignal.timeout(CONVERT_TIMEOUT_MS) });
+      return { ok: true };
+    } catch (err) {
+      return elError(err);
     }
   });
 

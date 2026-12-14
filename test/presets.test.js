@@ -3,22 +3,22 @@ import assert from 'node:assert/strict';
 import { VOICES, getVoice } from '../src/audio/presets.js';
 import { MULHER_PROFILE } from '../src/audio/profiles/mulher.js';
 
-test('has the 12 voices in spec order with unique ids', () => {
+test('has the 12 effect voices in spec order plus the ElevenLabs voice', () => {
   assert.deepEqual(
     VOICES.map((v) => v.id),
-    ['normal', 'mulher', 'masculo', 'maduro', 'bebe', 'alien', 'banana', 'robo', 'monstro', 'esquilo', 'demonio', 'radio'],
+    ['normal', 'mulher', 'elevenlabs', 'masculo', 'maduro', 'bebe', 'alien', 'banana', 'robo', 'monstro', 'esquilo', 'demonio', 'radio'],
   );
   assert.deepEqual(
     VOICES.map((v) => v.name),
-    ['Normal', 'Mulher', 'Homem Másculo', 'Homem Maduro', 'Bebê', 'Alien', 'Banana', 'Robô', 'Monstro', 'Esquilo', 'Demônio', 'Rádio'],
+    ['Normal', 'Mulher', 'Voz ElevenLabs', 'Homem Másculo', 'Homem Maduro', 'Bebê', 'Alien', 'Banana', 'Robô', 'Monstro', 'Esquilo', 'Demônio', 'Rádio'],
   );
 });
 
-test("every voice has name, icon, color, description, engine 'dsp'", () => {
+test("every voice has name, icon, color, description and engine 'dsp', except the one 'cloud' voice", () => {
   for (const v of VOICES) {
     assert.ok(v.name && v.icon && v.description, v.id);
     assert.match(v.color, /^#[0-9a-f]{6}$/i, v.id);
-    assert.equal(v.engine, 'dsp', v.id);
+    assert.equal(v.engine, v.id === 'elevenlabs' ? 'cloud' : 'dsp', v.id);
   }
 });
 

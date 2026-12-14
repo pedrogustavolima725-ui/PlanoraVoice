@@ -1,14 +1,22 @@
 // Motor de áudio: microfone → cadeia da voz → limitador → saída escolhida,
 // com retorno opcional ("Ouvir minha voz") na saída padrão.
+// Vozes com engine 'cloud' (ElevenLabs): o microfone não vai direto para a
+// saída; a fala vai por frases para cloud.convert() e a voz convertida
+// entra no mesmo limitador/saída.
 
 import { buildChain, createLimiter, loadVoiceWorklet } from './chain.js';
 import { getVoice } from './presets.js';
+import { CloudVoice, loadTapWorklet } from './cloud/cloud-voice.js';
 
 const SWITCH_RAMP = 0.015;
 
 export class VoiceEngine {
-  constructor({ workletUrl } = {}) {
+  /** cloud: { convert(bytes, onChunk), onError(err), onPhrase(seconds) } para vozes 'cloud'. */
+  constructor({ workletUrl, cloud } = {}) {
     this.workletUrl = workletUrl;
+    this.cloud = cloud || null;
+    this.cloudVoice = null;
+    this.cloudWanted = false;
     this.ctx = null;
     this.stream = null;
     this.source = null;
@@ -94,8 +102,11 @@ export class VoiceEngine {
         this.inputGain.disconnect(this.chain.input);
         this.chain.dispose();
       }
-      this.chain = buildChain(ctx, voice);
+      const cloud = voice.engine === 'cloud';
+      this.chain = buildChain(ctx, cloud ? { gain: 0 } : voice);
       this.inputGain.connect(this.chain.input);
+      if (cloud) this.startCloud().catch((err) => this.cloud && this.cloud.onError && this.cloud.onError(err));
+      else this.stopCloud();
       this.chain.output.connect(this.master);
       const t = ctx.currentTime;
       this.master.gain.cancelScheduledValues(t);
@@ -112,6 +123,32 @@ export class VoiceEngine {
     this.master.gain.linearRampToValueAtTime(0, t + SWITCH_RAMP);
     clearTimeout(this.swapTimer);
     this.swapTimer = setTimeout(swap, SWITCH_RAMP * 1000 + 5);
+  }
+
+  async startCloud() {
+    this.cloudWanted = true;
+    if (this.cloudVoice || !this.cloud) return;
+    const ctx = this.ctx;
+    await loadTapWorklet(ctx);
+    if (!this.cloudWanted || this.cloudVoice || this.ctx !== ctx) return;
+    this.cloudVoice = new CloudVoice(ctx, {
+      input: this.inputGain,
+      output: this.master,
+      convert: this.cloud.convert,
+      onError: this.cloud.onError,
+      onPhrase: this.cloud.onPhrase,
+    });
+  }
+
+  stopCloud() {
+    this.cloudWanted = false;
+    if (this.cloudVoice) this.cloudVoice.dispose();
+    this.cloudVoice = null;
+  }
+
+  /** Depois de reconfigurar a ElevenLabs: volta a enviar frases. */
+  resetCloud() {
+    if (this.cloudVoice) this.cloudVoice.reset();
   }
 
   async setMonitor(on) {
@@ -144,6 +181,7 @@ export class VoiceEngine {
 
   async stop() {
     clearTimeout(this.swapTimer);
+    this.stopCloud();
     await this.setMonitor(false);
     if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
     if (this.chain) this.chain.dispose();

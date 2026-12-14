@@ -28,9 +28,28 @@ const els = {
   vbText: $('vbcable-text'),
   vbButton: $('install-vbcable'),
   error: $('error-banner'),
+  elBar: $('el-bar'),
+  elVoiceName: $('el-voice-name'),
+  elOpen: $('el-open'),
+  elDialog: $('el-dialog'),
+  elKey: $('el-key'),
+  elConnect: $('el-connect'),
+  elVoiceStep: $('el-voice-step'),
+  elVoice: $('el-voice'),
+  elSave: $('el-save'),
+  elStatus: $('el-status'),
+  elForget: $('el-forget'),
+  elClose: $('el-close'),
 };
 
-const engine = new VoiceEngine();
+// ElevenLabs: a página só manda frases e recebe a voz convertida; a chave
+// fica no processo principal (window.planora.elevenlabs).
+const el = bridge.elevenlabs || null;
+let elStatus = { configured: false, hasKey: false, voice: null, keySaved: false };
+let converting = 0;
+let cloudErrorShown = false;
+
+const engine = new VoiceEngine({ cloud: { convert: cloudConvert, onError: onCloudError } });
 let state = loadState();
 let micInfo = { switched: false, originalName: null, cablePresent: false };
 let devices = { inputs: [], outputs: [] };
@@ -87,11 +106,169 @@ function markVoice() {
 }
 
 function selectVoice(id) {
-  state.voiceId = getVoice(id).id;
+  const voice = getVoice(id);
+  if (voice.engine === 'cloud' && !elStatus.configured) {
+    if (!el) {
+      showError('A voz da ElevenLabs só funciona no programa para Windows.');
+      return;
+    }
+    openElDialog();
+    return;
+  }
+  state.voiceId = voice.id;
   saveState();
   markVoice();
+  updateElBar();
   engine.setVoice(state.voiceId);
   engine.resume();
+}
+
+/* ---------- ElevenLabs ---------- */
+
+const EL_MESSAGES = {
+  invalid_key: 'A ElevenLabs recusou essa chave. Confira se copiou a chave inteira (ela começa com “sk_”).',
+  no_credits: 'Acabaram os créditos da sua conta ElevenLabs. Recarregue no site da ElevenLabs ou escolha outra voz.',
+  missing_permission: 'Essa chave não tem permissão para o Voice Changer ou para as vozes. Crie outra chave com essas permissões liberadas.',
+  voice_not_found: 'Essa voz não está mais na sua conta ElevenLabs. Escolha outra em “Trocar voz ou chave”.',
+  not_configured: 'Conecte sua conta ElevenLabs para usar essa voz.',
+  offline: 'Sem conexão com a ElevenLabs. Confira a internet; a próxima frase tenta de novo.',
+  busy: 'A ElevenLabs está recebendo muitos pedidos ao mesmo tempo. A próxima frase tenta de novo.',
+  bad_request: 'A ElevenLabs não aceitou o áudio dessa frase. A próxima frase tenta de novo.',
+  server: 'A ElevenLabs teve um problema agora. A próxima frase tenta de novo.',
+};
+const elMessage = (code) => EL_MESSAGES[code] || EL_MESSAGES.server;
+
+async function cloudConvert(bytes, onChunk) {
+  converting++;
+  setEngineState('running', 'Convertendo…');
+  try {
+    const r = await el.convert(bytes, onChunk);
+    if (r && r.error) throw Object.assign(new Error(r.error.message), { code: r.error.code });
+    if (cloudErrorShown) {
+      cloudErrorShown = false;
+      showError('');
+    }
+  } finally {
+    converting--;
+    if (!converting) setEngineState('running', 'Ligado');
+  }
+}
+
+function onCloudError(err) {
+  console.warn('elevenlabs', err);
+  cloudErrorShown = true;
+  showError(`Voz da ElevenLabs: ${elMessage(err && err.code)}`);
+}
+
+function updateElBar() {
+  els.elBar.hidden = state.voiceId !== 'elevenlabs';
+  els.elVoiceName.textContent = elStatus.voice ? elStatus.voice.name : 'nenhuma';
+}
+
+function setElStatus(text, kind = '') {
+  els.elStatus.textContent = text;
+  els.elStatus.className = `dialog-status${kind ? ` ${kind}` : ''}`;
+}
+
+function setElBusy(busy) {
+  for (const b of [els.elConnect, els.elSave, els.elForget]) b.disabled = busy;
+}
+
+function fillElVoices(voices) {
+  if (!voices.length) {
+    els.elVoiceStep.hidden = true;
+    setElStatus('Sua conta ainda não tem vozes. Adicione uma na ElevenLabs (My Voices) e clique em Conectar de novo.', 'warn');
+    return false;
+  }
+  els.elVoice.replaceChildren(...voices.map((v) => option(v.id, v.name)));
+  const current = elStatus.voice && voices.find((v) => v.id === elStatus.voice.id);
+  els.elVoice.value = current ? current.id : voices[0].id;
+  els.elVoiceStep.hidden = false;
+  return true;
+}
+
+async function openElDialog() {
+  els.elKey.value = '';
+  els.elKey.placeholder = elStatus.hasKey ? 'Chave já conectada (cole outra para trocar)' : 'Cole a chave aqui (começa com “sk_”)';
+  els.elForget.hidden = !elStatus.hasKey && !elStatus.voice;
+  els.elVoiceStep.hidden = true;
+  setElStatus('');
+  setElBusy(false);
+  if (!els.elDialog.open) els.elDialog.showModal();
+  if (elStatus.hasKey) await loadElVoices();
+  else els.elKey.focus();
+}
+
+async function loadElVoices() {
+  setElBusy(true);
+  setElStatus('Carregando as vozes da sua conta…');
+  const r = await el.voices().catch((e) => ({ error: { code: 'offline', message: String(e) } }));
+  setElBusy(false);
+  if (r.error) {
+    setElStatus(elMessage(r.error.code), 'warn');
+    return;
+  }
+  if (fillElVoices(r.voices)) setElStatus('Escolha a voz e clique em “Usar esta voz”.');
+}
+
+async function connectEl() {
+  const key = els.elKey.value.trim();
+  if (!key) {
+    if (elStatus.hasKey) await loadElVoices();
+    else setElStatus('Cole a chave da API primeiro.', 'warn');
+    return;
+  }
+  setElBusy(true);
+  setElStatus('Conferindo a chave…');
+  const r = await el.connect(key).catch((e) => ({ error: { code: 'offline', message: String(e) } }));
+  setElBusy(false);
+  if (r.error) {
+    setElStatus(elMessage(r.error.code), 'warn');
+    return;
+  }
+  elStatus = r.status;
+  els.elKey.value = '';
+  els.elForget.hidden = false;
+  if (fillElVoices(r.voices)) {
+    setElStatus(
+      elStatus.keySaved
+        ? 'Chave conectada e guardada com segurança neste computador. Agora escolha a voz.'
+        : 'Chave conectada (ela fica guardada só até você fechar o programa). Agora escolha a voz.',
+      'ok',
+    );
+  }
+}
+
+async function saveElVoice() {
+  const opt = els.elVoice.selectedOptions[0];
+  if (!opt) return;
+  setElBusy(true);
+  const r = await el.setVoice({ id: opt.value, name: opt.textContent });
+  setElBusy(false);
+  if (r.error) {
+    setElStatus(elMessage(r.error.code), 'warn');
+    return;
+  }
+  elStatus = r.status;
+  engine.resetCloud();
+  cloudErrorShown = false;
+  showError('');
+  els.elDialog.close();
+  selectVoice('elevenlabs');
+}
+
+async function forgetEl() {
+  setElBusy(true);
+  const r = await el.forget();
+  setElBusy(false);
+  elStatus = r.status || elStatus;
+  if (state.voiceId === 'elevenlabs') selectVoice('normal');
+  updateElBar();
+  els.elKey.value = '';
+  els.elKey.placeholder = 'Cole a chave aqui (começa com “sk_”)';
+  els.elVoiceStep.hidden = true;
+  els.elForget.hidden = true;
+  setElStatus('Pronto: a chave foi apagada deste computador.', 'ok');
 }
 
 /* ---------- dispositivos ---------- */
@@ -221,6 +398,11 @@ function meterLoop() {
 /* ---------- início ---------- */
 
 async function init() {
+  if (el) {
+    const s = await el.status().catch(() => null);
+    if (s && !s.error) elStatus = s;
+  }
+  if (getVoice(state.voiceId).engine === 'cloud' && !elStatus.configured) state.voiceId = 'normal';
   renderVoices();
   markVoice();
   els.enabled.checked = state.enabled;
@@ -252,6 +434,17 @@ async function init() {
     updateStatus();
   });
   els.vbButton.addEventListener('click', installVBCable);
+  updateElBar();
+  els.elOpen.addEventListener('click', () => openElDialog());
+  els.elConnect.addEventListener('click', connectEl);
+  els.elSave.addEventListener('click', saveElVoice);
+  els.elForget.addEventListener('click', forgetEl);
+  els.elClose.addEventListener('click', () => els.elDialog.close());
+  // Enter na chave conecta (sem fechar a janelinha).
+  els.elDialog.querySelector('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (document.activeElement === els.elKey) connectEl();
+  });
   document.addEventListener('pointerdown', () => engine.resume(), { once: true });
 
   try {

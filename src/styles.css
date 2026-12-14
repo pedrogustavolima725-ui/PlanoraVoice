@@ -185,3 +185,47 @@ html.modifier-off .voice { opacity: 0.55; }
   .bottombar { grid-template-columns: 1fr; }
   .toggles { gap: 14px; }
 }
+
+/* ---------- ElevenLabs ---------- */
+.el-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  margin: 0 0 14px; padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, #9b7bff 45%, var(--line)); border-radius: 12px;
+  background: color-mix(in srgb, #9b7bff 8%, var(--card));
+  color: var(--muted);
+}
+.el-bar[hidden] { display: none; }
+.el-bar strong { color: var(--text); }
+.el-sep { margin: 0 2px; }
+
+.link {
+  border: 0; padding: 0; background: none;
+  font: inherit; color: var(--accent-2); cursor: pointer; text-decoration: underline;
+}
+.link:hover { filter: brightness(1.15); }
+
+.dialog {
+  width: min(520px, calc(100vw - 40px));
+  padding: 0; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); color: var(--text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.dialog::backdrop { background: rgba(5, 6, 14, 0.7); }
+.dialog-body { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 22px 24px 18px; }
+.dialog h2 { margin: 0 0 4px; font-size: 18px; }
+.dialog-text { margin: 0 0 8px; color: var(--muted); line-height: 1.45; }
+.dialog label { font-weight: 600; margin-top: 4px; }
+.dialog .row { display: flex; gap: 8px; }
+.dialog input, .dialog select {
+  flex: 1; min-width: 0;
+  padding: 9px 11px; border-radius: 10px;
+  border: 1px solid var(--line); background: #0f1224; color: var(--text);
+  font: inherit;
+}
+.dialog input:focus-visible, .dialog select:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.dialog-status { min-height: 1.4em; margin: 4px 0 0; font-size: 13px; }
+.dialog-status.ok { color: var(--ok); }
+.dialog-status.warn { color: var(--danger); }
+.dialog-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+.button-ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }

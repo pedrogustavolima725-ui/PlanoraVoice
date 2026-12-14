@@ -29,7 +29,7 @@ try {
   await win.waitForSelector('html[data-engine="running"]', { state: 'attached', timeout: 15000 });
 
   const cards = await win.$$eval('#voices button[data-voice]', (b) => b.length);
-  check(cards === 12, `esperava 12 cartões, vieram ${cards}`);
+  check(cards === 13, `esperava 13 cartões, vieram ${cards}`);
   const bridge = await win.evaluate(() => ({ isElectron: window.planora?.isElectron, hasRequire: typeof require }));
   check(bridge.isElectron === true, 'window.planora não foi exposto');
   check(bridge.hasRequire === 'undefined', 'Node vazou para a página');

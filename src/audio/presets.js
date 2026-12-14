@@ -1,6 +1,7 @@
 // As vozes do PlanoraVoice. Cada voz é só dados: a cadeia de áudio é montada
-// a partir destes campos (ver chain.js). engine 'dsp' é o único motor hoje;
-// o campo existe para um motor de IA no futuro.
+// a partir destes campos (ver chain.js). engine 'dsp' = efeito local;
+// engine 'cloud' = ElevenLabs (ver engine.js e audio/cloud/);
+// (só os dados de efeito abaixo valem para vozes 'dsp').
 //
 // voice:   { pitch (semitons), formant (fator ou 'follow'), targetHz?, timbre?, vibrato? }
 // layers:  vozes extras em paralelo { pitch, formant, gain }
@@ -21,6 +22,12 @@ export const VOICES = [
     description: 'Feminina, ajustada à voz de referência',
     voice: { pitch: 9, formant: 1.25, targetHz: MULHER_PROFILE.pitchHz, timbre: MULHER_PROFILE.bands },
     filters: [{ type: 'highpass', frequency: 120, Q: 0.7 }],
+  },
+  {
+    // Voz real escolhida na conta ElevenLabs do usuário (Voice Changer da API).
+    // Sem efeito local: o motor manda a fala por frases e toca a voz convertida.
+    id: 'elevenlabs', name: 'Voz ElevenLabs', icon: '✨', color: '#9b7bff', engine: 'cloud',
+    description: 'A voz exata da sua conta ElevenLabs',
   },
   {
     id: 'masculo', name: 'Homem Másculo', icon: '🧔', color: '#4f7cff', engine: 'dsp',

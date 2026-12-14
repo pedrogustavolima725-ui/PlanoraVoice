@@ -17,5 +17,46 @@
   "devDependencies": {
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.planoravoice.app",
+    "productName": "PlanoraVoice",
+    "copyright": "PlanoraVoice",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**",
+      "!electron/windows/**",
+      "src/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "electron/windows",
+        "to": "windows"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "include": "build/installer.nsh",
+      "artifactName": "PlanoraVoice-Setup-${version}.exe",
+      "runAfterFinish": true,
+      "shortcutName": "PlanoraVoice",
+      "createDesktopShortcut": true
+    }
   }
 }

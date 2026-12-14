@@ -1,0 +1,59 @@
+name: Instalador Windows
+
+on:
+  push:
+    branches: ['claude/**', 'main']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Testes
+        run: npm test
+
+      - name: Verificar scripts do Windows (PowerShell 5.1)
+        shell: powershell
+        run: |
+          $list = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File electron/windows/audio-policy.ps1 list
+          $code = $LASTEXITCODE
+          Write-Host "audio-policy.ps1 list (exit $code): $list"
+          if ($code -ne 0 -and $code -ne 2) { throw "audio-policy.ps1 nao compilou/rodou (exit $code)" }
+          $null = ($list | Select-Object -Last 1) | ConvertFrom-Json
+          $check = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File electron/windows/install-vbcable.ps1 -CheckOnly
+          Write-Host "install-vbcable.ps1 -CheckOnly (exit $LASTEXITCODE): $check"
+          if ($LASTEXITCODE -ne 0) { throw 'install-vbcable.ps1 -CheckOnly falhou' }
+          $status = (($check | Select-Object -Last 1) | ConvertFrom-Json).status
+          if (@('missing', 'already') -notcontains $status) { throw "status inesperado: $status" }
+
+      - name: Conferir download do VB-Cable (site oficial)
+        shell: powershell
+        continue-on-error: true
+        run: |
+          $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File electron/windows/install-vbcable.ps1 -DownloadOnly
+          Write-Host "install-vbcable.ps1 -DownloadOnly (exit $LASTEXITCODE): $out"
+          $status = (($out | Select-Object -Last 1) | ConvertFrom-Json).status
+          if ($status -ne 'downloaded') { throw "download do VB-Cable falhou: $out" }
+
+      - name: Gerar instalador
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run dist
+
+      - name: Publicar instalador como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlanoraVoice-Setup
+          path: dist/*.exe
+          if-no-files-found: error

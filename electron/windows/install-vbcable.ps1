@@ -1,10 +1,11 @@
 # PlanoraVoice - installs VB-CABLE (VB-Audio Software, donationware) if missing.
 # Downloads the official driver pack from vb-audio.com and opens VB-Audio's own
 # installer (visible, never silent: the user sees it is VB-Audio's product).
-#   install-vbcable.ps1 [-CheckOnly]
-#   -> {"status":"already"|"missing"|"installed"|"cancelled"|"failed","message":code}
+#   install-vbcable.ps1 [-CheckOnly] [-DownloadOnly]
+#   -> {"status":"already"|"missing"|"downloaded"|"installed"|"cancelled"|"failed","message":code}
+# -DownloadOnly downloads and unpacks the pack without installing (used by CI).
 # Keep this file ASCII-only (Windows PowerShell 5.1 reads it as ANSI).
-param([switch]$CheckOnly)
+param([switch]$CheckOnly, [switch]$DownloadOnly)
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
@@ -20,7 +21,7 @@ function Test-VBCable {
 }
 
 try {
-  if (Test-VBCable) { Write-Result 'already' ''; exit 0 }
+  if (-not $DownloadOnly -and (Test-VBCable)) { Write-Result 'already' ''; exit 0 }
   if ($CheckOnly) { Write-Result 'missing' ''; exit 0 }
 
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -67,6 +68,7 @@ try {
     if ($setup) { break }
   }
   if (-not $setup) { Write-Result 'failed' 'setup_not_found'; exit 1 }
+  if ($DownloadOnly) { Write-Result 'downloaded' $setup.Name; exit 0 }
 
   try {
     Start-Process -FilePath $setup.FullName -WorkingDirectory $setup.DirectoryName -Verb RunAs -Wait

@@ -1,0 +1,21 @@
+{
+  "name": "planoravoice",
+  "productName": "PlanoraVoice",
+  "version": "0.1.0",
+  "description": "Modificador de voz em tempo real para jogos e ligações",
+  "author": "PlanoraVoice",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "test:e2e": "node test/e2e/run-all.mjs",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

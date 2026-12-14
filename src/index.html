@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR" data-engine="starting">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob: mediastream:; connect-src 'self'">
+  <title>PlanoraVoice</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/>
+          </linearGradient>
+        </defs>
+        <rect width="48" height="48" rx="14" fill="url(#lg)"/>
+        <g stroke="#fff" stroke-width="3.2" stroke-linecap="round">
+          <line x1="13" y1="20" x2="13" y2="28"/><line x1="19" y1="14" x2="19" y2="34"/>
+          <line x1="25" y1="18" x2="25" y2="30"/><line x1="31" y1="11" x2="31" y2="37"/>
+          <line x1="37" y1="19" x2="37" y2="29"/>
+        </g>
+      </svg>
+      <span class="wordmark">Planora<strong>Voice</strong></span>
+      <span class="live" aria-live="polite"><span class="dot"></span><span id="live-text">Iniciando…</span></span>
+    </div>
+    <div class="toggles">
+      <label class="toggle" title="Escute a voz modificada no seu fone">
+        <input type="checkbox" id="monitor">
+        <span class="track" aria-hidden="true"></span>
+        <span class="toggle-label">Ouvir minha voz</span>
+      </label>
+      <label class="toggle" title="Desligado, sua voz normal passa direto">
+        <input type="checkbox" id="enabled" checked>
+        <span class="track" aria-hidden="true"></span>
+        <span class="toggle-label">Modificador</span>
+      </label>
+    </div>
+  </header>
+
+  <div id="vbcable-banner" class="banner" hidden>
+    <span class="banner-icon" aria-hidden="true">🔌</span>
+    <p id="vbcable-text">Para usar a voz em jogos e ligações, falta instalar o <strong>VB-Cable</strong> (gratuito).</p>
+    <button id="install-vbcable" class="button">Instalar VB-Cable</button>
+  </div>
+  <div id="error-banner" class="banner banner-error" role="alert" hidden></div>
+
+  <main class="content">
+    <div class="section-head">
+      <h1>Vozes</h1>
+      <p class="current">Voz atual: <strong id="current-voice">Normal</strong></p>
+    </div>
+    <div id="voices" class="grid" role="group" aria-label="Escolha uma voz"></div>
+  </main>
+
+  <footer class="bottombar">
+    <div class="device">
+      <label for="input"><span aria-hidden="true">🎤</span> Microfone</label>
+      <select id="input"></select>
+      <div class="meter" aria-hidden="true"><div id="meter-fill"></div></div>
+    </div>
+    <div class="device">
+      <label for="output"><span aria-hidden="true">🔊</span> Saída</label>
+      <select id="output"></select>
+    </div>
+    <p id="status" class="status" aria-live="polite"></p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

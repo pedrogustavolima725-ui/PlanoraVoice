@@ -19,7 +19,7 @@ export const VOICES = [
   {
     id: 'mulher', name: 'Mulher', icon: '👩', color: '#ff5fa2', engine: 'dsp',
     description: 'Feminina, ajustada à voz de referência',
-    voice: { pitch: 9, formant: 1.17, targetHz: MULHER_PROFILE.pitchHz, timbre: MULHER_PROFILE.bands },
+    voice: { pitch: 9, formant: 1.25, targetHz: MULHER_PROFILE.pitchHz, timbre: MULHER_PROFILE.bands },
     filters: [{ type: 'highpass', frequency: 120, Q: 0.7 }],
   },
   {

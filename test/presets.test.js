@@ -22,11 +22,11 @@ test("every voice has name, icon, color, description, engine 'dsp'", () => {
   }
 });
 
-test('mulher uses MULHER_PROFILE pitch and timbre, formant 1.17, pitch 9', () => {
+test('mulher uses MULHER_PROFILE pitch and timbre, formant 1.25, pitch 9', () => {
   const m = getVoice('mulher');
   assert.equal(m.voice.targetHz, MULHER_PROFILE.pitchHz);
   assert.deepEqual(m.voice.timbre, MULHER_PROFILE.bands);
-  assert.equal(m.voice.formant, 1.17);
+  assert.equal(m.voice.formant, 1.25);
   assert.equal(m.voice.pitch, 9);
 });
 

@@ -8,7 +8,8 @@ import { PitchTracker } from '../dsp/pitch-tracker.js';
 import { NoiseGate } from '../dsp/noise-gate.js';
 import { TimbreMatcher } from '../dsp/timbre.js';
 
-const MAX_TARGET_RATIO = 2 ** (14 / 12);
+// Até +19 semitons: uma voz bem grave (80 Hz) ainda chega a ~230 Hz.
+const MAX_TARGET_RATIO = 2 ** (19 / 12);
 
 class VoiceProcessor extends AudioWorkletProcessor {
   constructor(options) {

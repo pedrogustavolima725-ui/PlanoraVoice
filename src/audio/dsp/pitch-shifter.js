@@ -12,6 +12,8 @@
 //  5. a energia do quadro é mantida; síntese por IFFT e overlap-add.
 // Com pitchRatio === 1 a fase da análise é reaproveitada (identidade exata).
 // formantFollow = true pula o envelope: deslocamento clássico (efeito esquilo).
+// N = 2048 (43 ms a 48 kHz): separa os harmônicos de vozes graves (80 Hz);
+// com 1024 eles se misturam e a voz deslocada sai áspera, sem tom definido.
 
 import { FFT } from './fft.js';
 
@@ -22,7 +24,7 @@ function wrap(phase) {
 }
 
 export class PitchShifter {
-  constructor({ sampleRate, fftSize = 1024, oversample = 4 }) {
+  constructor({ sampleRate, fftSize = 2048, oversample = 4 }) {
     const N = fftSize;
     this.sampleRate = sampleRate;
     this.N = N;

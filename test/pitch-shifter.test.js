@@ -103,3 +103,27 @@ test('keeps loudness within ±2 dB for voice-like input across ratios 0.5..2.2',
     }
   }
 });
+
+/** Correlação normalizada do sinal com ele mesmo atrasado de `lag` amostras. */
+function autocorrelation(x, lag, start) {
+  let xy = 0;
+  let xx = 0;
+  let yy = 0;
+  for (let i = start; i + lag < x.length; i++) {
+    xy += x[i] * x[i + lag];
+    xx += x[i] * x[i];
+    yy += x[i + lag] * x[i + lag];
+  }
+  return xy / Math.sqrt(xx * yy);
+}
+
+test('a deep 80 Hz male voice shifted up x2.8 comes out clean and periodic at the new pitch', () => {
+  const maleVowel = (f) => 0.05 + Math.exp(-(((f - 500) / 250) ** 2)) + 0.6 * Math.exp(-(((f - 1500) / 300) ** 2));
+  const ps = new PitchShifter({ sampleRate: SR });
+  ps.pitchRatio = 2.8;
+  ps.formantRatio = 1.25;
+  const out = runBlocks(ps, harmonicTone(80, 1.0, maleVowel));
+  const start = Math.round(0.3 * SR);
+  const atNewPeriod = autocorrelation(out, Math.round(SR / 224), start);
+  assert.ok(atNewPeriod > 0.8, `periodicity at 224 Hz: ${atNewPeriod.toFixed(2)}`);
+});

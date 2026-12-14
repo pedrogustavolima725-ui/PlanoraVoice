@@ -4,7 +4,8 @@ Modificador de voz em tempo real para Windows. Funciona em jogos, Discord,
 WhatsApp, chamadas e qualquer programa que use microfone.
 
 Vozes: **Normal, Mulher, Homem Másculo, Homem Maduro, Bebê, Alien, Banana,
-Robô, Monstro, Esquilo, Demônio e Rádio**.
+Robô, Monstro, Esquilo, Demônio e Rádio**, mais a **Voz ElevenLabs**, que usa
+a voz exata da sua conta ElevenLabs (veja abaixo).
 
 ## Baixar e instalar
 
@@ -62,6 +63,39 @@ Nas configurações de voz do programa, escolha como microfone **Padrão** ou
 - **Jogos**: normalmente usam o padrão do Windows; se o jogo tiver opção de
   microfone, escolha *CABLE Output*.
 
+## Voz ElevenLabs (a voz exata da sua conta)
+
+O card **Voz ElevenLabs** usa o Voice Changer da própria ElevenLabs. O que
+sai do PlanoraVoice é a voz que você escolher na sua conta, igual à do áudio
+que ela gera no site, porque quem faz a conversão é a ElevenLabs.
+
+1. No site da ElevenLabs, clique no seu perfil → **API Keys** →
+   **Create API Key**. Deixe liberados **Voice Changer** e **Voices**.
+   Copie a chave (ela começa com `sk_`).
+2. No PlanoraVoice, clique no card **Voz ElevenLabs**, cole a chave e clique
+   em **Conectar**.
+3. Escolha a voz na lista e clique em **Usar esta voz**. Se a voz que você
+   quer não aparecer, adicione ela em **My Voices** no site e clique em
+   **Conectar** de novo.
+
+Bom saber:
+
+- **Atraso**: a voz não sai ao mesmo tempo que você fala. Cada frase sai
+  logo depois que você faz uma pausa, no tempo que a ElevenLabs leva para
+  converter (depende da internet). Para conversa rápida, as vozes do próprio
+  app (como a Mulher) não têm esse atraso.
+- **Créditos**: cada frase usa créditos da sua conta ElevenLabs (o Voice
+  Changer cobra pela duração do áudio). Os silêncios não são enviados.
+- **Fone de ouvido**: se ligar **Ouvir minha voz** nesse modo, use fone. Em
+  caixa de som, a voz convertida volta no microfone, é enviada de novo e
+  gasta créditos à toa.
+- **Internet**: precisa estar conectado. Sem conexão, aparece um aviso e a
+  próxima frase tenta de novo.
+- **A chave** fica guardada neste computador criptografada pelo Windows e
+  nunca aparece de novo na tela. Para apagar: **Trocar voz ou chave** →
+  **Esquecer minha chave**.
+- Use vozes que você tem direito de usar, seguindo os termos da ElevenLabs.
+
 ## Para desenvolvedores
 
 ```bash
@@ -91,5 +125,13 @@ Estrutura:
 - `src/audio/profiles/mulher.js`: perfil numérico da voz Mulher, gerado com
   `scripts/analyze-voice.mjs` a partir da amostra de referência.
 - `src/index.html`, `src/app.js`, `src/styles.css`: o painel.
-- `electron/`: janela, bandeja, troca do microfone padrão e instalação do
-  VB-Cable.
+- `src/audio/cloud/`: modo Voz ElevenLabs (divide a fala em frases,
+  reamostra para 16 kHz, fila de conversões e tocador da resposta).
+- `electron/`: janela, bandeja, troca do microfone padrão, instalação do
+  VB-Cable e a ponte com a API da ElevenLabs (`elevenlabs.js`; a chave fica
+  em `elevenlabs-settings.js`, só no processo principal).
+
+Para testar o modo ElevenLabs sem conta, em desenvolvimento a variável
+`PLANORA_ELEVENLABS_URL` aponta o app para um servidor simulado e
+`PLANORA_USER_DATA` usa outra pasta de dados; é o que
+`test/e2e/electron-elevenlabs.mjs` faz.

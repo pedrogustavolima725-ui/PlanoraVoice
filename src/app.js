@@ -227,6 +227,7 @@ async function connectEl() {
     return;
   }
   elStatus = r.status;
+  engine.resetCloud();
   els.elKey.value = '';
   els.elForget.hidden = false;
   if (fillElVoices(r.voices)) {

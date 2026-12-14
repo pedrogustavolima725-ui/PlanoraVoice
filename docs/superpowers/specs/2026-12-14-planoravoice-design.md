@@ -194,6 +194,35 @@ afinar ouvindo:
 - Instalação do VB-Cable baixada (não embutida) e visível (não silenciosa).
 - Troca automática do microfone padrão sem botão no painel.
 
+## Adendo: Voz ElevenLabs
+
+Pedido do dono depois da primeira versão: a voz Mulher "idêntica" ao áudio
+que a ElevenLabs gerou para ele. Treinar uma cópia dessa voz continua fora
+(é a voz de uma pessoa real, e os termos da ElevenLabs proíbem treinar com as
+saídas dela). Em vez disso, o card **Voz ElevenLabs** usa o Voice Changer da
+própria ElevenLabs com a chave da API do dono. A voz sai idêntica porque é a
+ElevenLabs que a gera.
+
+- Muda o não-objetivo "vozes por IA", mas só nesse card: é opcional e usa a
+  conta do próprio usuário.
+- A meta de atraso (≤ ~60 ms) vale para as vozes locais. A API não tem Voice
+  Changer em tempo real (é por arquivo, com resposta em streaming), então o
+  card trabalha por frases:
+  - detecta fala e pausas, com um limiar que se adapta ao ruído de fundo;
+  - envia cada frase (até 4 s, em PCM 16 kHz);
+  - toca a resposta (PCM 24 kHz) assim que ela começa a chegar.
+
+  O painel avisa do atraso e do uso de créditos antes de conectar.
+- Com a fila atrasada, a frase mais antiga que ainda espera é descartada (no
+  máximo 2 esperando), para o atraso não crescer.
+- A chave fica só no processo principal. No disco, ela só é gravada se o
+  sistema puder criptografá-la (safeStorage, DPAPI no Windows); se não puder,
+  fica só na memória. A página nunca a recebe de volta.
+- Chave, créditos, permissão ou voz com problema param os envios até o
+  usuário reconfigurar; uma falha de rede só pula aquela frase.
+- Testado sem conta real: `test/e2e/electron-elevenlabs.mjs` abre o programa
+  contra um servidor ElevenLabs simulado.
+
 ## Fica a cargo de quem construir
 
 Valores finos de cada voz, desenho dos ícones/cores, estrutura de pastas,

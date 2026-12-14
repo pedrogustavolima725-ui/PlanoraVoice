@@ -193,11 +193,19 @@ async function installVBCable() {
   els.vbText.textContent = 'Baixando o VB-Cable… Quando a janela dele abrir, clique em “Install Driver” e depois em “Sim”.';
   const result = await bridge.installVBCable().catch((e) => ({ status: 'failed', message: String(e) }));
   els.vbButton.disabled = false;
+  const reasons = {
+    download_failed: 'não consegui baixar — confira a internet',
+    setup_not_found: 'o pacote baixado veio sem o instalador',
+    not_windows: 'a instalação automática só funciona no Windows',
+    uac_declined: 'o Windows pediu permissão e a resposta foi “Não”',
+    not_installed: 'a janela do VB-Cable foi fechada sem instalar',
+  };
+  const reason = reasons[result.message] || result.message;
   const messages = {
     installed: 'VB-Cable instalado! Se ele ainda não aparecer na lista de saídas, reinicie o computador.',
     already: 'O VB-Cable já está instalado.',
-    cancelled: 'Instalação cancelada. Clique de novo quando quiser instalar.',
-    failed: `Não deu para instalar automaticamente${result.message ? ` (${result.message})` : ''}. Baixe em vb-audio.com/Cable.`,
+    cancelled: `Instalação cancelada${reason ? ` (${reason})` : ''}. Clique de novo quando quiser instalar.`,
+    failed: `Não deu para instalar automaticamente${reason ? ` (${reason})` : ''}. Você pode baixar em vb-audio.com/Cable.`,
   };
   els.vbText.textContent = messages[result.status] || messages.failed;
   await refreshDevices();
